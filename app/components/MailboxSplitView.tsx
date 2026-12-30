@@ -7,11 +7,13 @@ import EmailPanel from "~/components/EmailPanel";
 
 interface MailboxSplitViewProps {
 	selectedEmailId: string | null;
+	archived?: boolean;
 	children: ReactNode;
 }
 
 export default function MailboxSplitView({
 	selectedEmailId,
+	archived = false,
 	children,
 }: MailboxSplitViewProps) {
 	const isPanelOpen = selectedEmailId !== null;
@@ -29,7 +31,7 @@ export default function MailboxSplitView({
 			</div>
 			{isPanelOpen && (
 				<div className="flex-1 flex flex-col min-w-0 overflow-hidden w-full md:w-auto">
-					<EmailPanel emailId={selectedEmailId} />
+					<EmailPanel emailId={selectedEmailId} archived={archived} />
 				</div>
 			)}
 		</div>

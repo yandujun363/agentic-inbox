@@ -84,6 +84,10 @@ function post<T>(path: string, body?: unknown) {
 	});
 }
 
+function del<T>(path: string) {
+	return request<T>(path, { method: "DELETE" });
+}
+
 interface EmailListResponse {
 	emails: Email[];
 	totalCount: number;
@@ -138,6 +142,11 @@ const api = {
 	unarchiveEmail: (mailboxId: string, emailId: string) =>
 		post<void>(
 			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}/unarchive`,
+		),
+
+	deleteEmail: (mailboxId: string, emailId: string) =>
+		del<void>(
+			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}`,
 		),
 
 	searchEmails: async (

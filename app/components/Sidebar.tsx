@@ -4,6 +4,7 @@
 
 import { Badge } from "@cloudflare/kumo";
 import {
+	ArchiveIcon,
 	CaretLeftIcon,
 	FolderIcon,
 	TrayIcon,
@@ -110,6 +111,12 @@ export default function Sidebar() {
 					icon={<TrayIcon size={18} weight="regular" />}
 					label={t("sidebar.all")}
 					unreadCount={totalUnread}
+					onClick={handleNavClick}
+				/>
+				<FolderLink
+					to={`/mailbox/${mailboxId}/archived`}
+					icon={<ArchiveIcon size={18} weight="regular" />}
+					label={t("sidebar.archived")}
 					onClick={handleNavClick}
 				/>
 

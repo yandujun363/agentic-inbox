@@ -60,6 +60,7 @@ export interface Email {
 	attachment_count?: number;
 	category?: string;
 	requested_category?: string | null;
+	archived?: boolean;
 	size_bytes?: number;
 }
 

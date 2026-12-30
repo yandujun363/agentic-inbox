@@ -35,6 +35,7 @@ const en: Dict = {
 
 	"sidebar.mailboxes": "Mailboxes",
 	"sidebar.all": "All submissions",
+	"sidebar.archived": "Archived",
 	"sidebar.categories": "Categories",
 	"sidebar.uncategorized": "Uncategorized",
 
@@ -57,6 +58,15 @@ const en: Dict = {
 	"list.unstarAria": "Unstar",
 	"list.folderFallback": "Inbox",
 	"list.noSubject": "(no subject)",
+
+	"archive.emptyTitle": "No archived submissions",
+	"archive.emptyDescription": "Archived submissions will appear here.",
+	"archive.restore": "Restore",
+	"archive.delete": "Delete permanently",
+	"archive.deleteConfirm1":
+		"Permanently delete this submission? This cannot be undone.",
+	"archive.deleteConfirm2":
+		"Delete permanently? The .eml file and the index record will both be removed.",
 
 	"panel.back": "Back to list",
 	"panel.star": "Star",
@@ -122,6 +132,7 @@ const zh: Dict = {
 
 	"sidebar.mailboxes": "邮箱",
 	"sidebar.all": "全部投稿",
+	"sidebar.archived": "已归档",
 	"sidebar.categories": "分类",
 	"sidebar.uncategorized": "未分类",
 
@@ -143,6 +154,14 @@ const zh: Dict = {
 	"list.unstarAria": "取消星标",
 	"list.folderFallback": "收件箱",
 	"list.noSubject": "（无主题）",
+
+	"archive.emptyTitle": "没有已归档的投稿",
+	"archive.emptyDescription": "归档后的投稿会显示在这里。",
+	"archive.restore": "取消归档",
+	"archive.delete": "永久删除",
+	"archive.deleteConfirm1": "确定永久删除这条投稿吗？此操作不可恢复。",
+	"archive.deleteConfirm2":
+		"再次确认：真的永久删除吗？对应的 .eml 文件和索引记录都会被删除。",
 
 	"panel.back": "返回列表",
 	"panel.star": "加星标",

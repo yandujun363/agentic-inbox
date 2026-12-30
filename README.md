@@ -13,6 +13,18 @@
 > (Apache-2.0). This fork keeps the mailbox UI and replaces the backend with a
 > receive-only treehole API.
 
+## Security warning: no user authentication
+
+This frontend has **no built-in login, session, or per-user authorization**.
+Anyone who can reach the deployed origin can read every submission, change
+read/star flags, archive or restore mail, and permanently delete archived mail.
+The backend read token is injected by the reverse proxy; it is not user
+authentication.
+
+Deploy only on a trusted internal network, or add authentication in front of
+it (reverse proxy, SSO, access gateway). **Do not expose it to the public
+internet as-is.**
+
 ## What changed from upstream
 
 - **Removed** sending: compose, reply, reply-all, forward, drafts, SMTP/Email
@@ -20,8 +32,9 @@
 - **Removed** the Workers backend (`workers/`), Durable Objects, R2/D1 bindings,
   AI agent, MCP, and mailbox settings.
 - **Removed** threads, moving between folders, and draft handling.
-- **Replaced delete with archive**: archiving hides a submission from the
-  mailbox lists. True delete is not offered.
+- **Replaced the inbox delete action with archive**: archiving hides a
+  submission from the inbox. A permanent delete action exists only inside the
+  archive page and requires two native confirmations.
 - Converted the app from SSR to a static SPA (`ssr: false`), ready to serve from
   nginx.
 - Reworked folders to be the backend's operator-managed categories. `inbox`
@@ -100,6 +113,19 @@ Notes:
   `localStorage` under `treehole.locale`.
 - Switch languages from the button in the top-right of the mailbox header.
 
+## Archive page
+
+- `/mailbox/<mailbox-id>/archived` lists archived submissions.
+- Each archived row can be restored (unarchived) or permanently deleted.
+- Opening a row shows the archived message in the normal reading pane.
+- Permanent delete is available only in the archive page, both from the row
+  action and from the message toolbar. It asks for two native `confirm()`
+  dialogs before calling the API. Deleting removes the raw `.eml` file and the
+  index row.
+- Archived submissions are hidden from the normal inbox, category counts and
+  the `/obs` latest view. They remain reachable by direct message ID (the
+  archive page and pinned OBS URLs use this).
+
 ## OBS view
 
 - `/obs` — latest submission, refreshed every 5 seconds by default.
@@ -126,8 +152,11 @@ of showing the latest one.
 | `GET` | `/api/v1/mailboxes/:id/emails/:emailId` | detail |
 | `PUT` | `/api/v1/mailboxes/:id/emails/:emailId` | read / star flags |
 | `POST` | `/api/v1/mailboxes/:id/emails/:emailId/archive` | archive (hide) |
+| `POST` | `/api/v1/mailboxes/:id/emails/:emailId/unarchive` | restore from archive |
+| `DELETE` | `/api/v1/mailboxes/:id/emails/:emailId` | permanent delete (archived mail only) |
 | `GET` | `/api/v1/mailboxes/:id/emails/:emailId/attachments/:attachmentId` | attachments |
 
+Archived listings use `GET /api/v1/mailboxes/:id/emails?archived=1`.
 The backend is receive-only; this app has no send endpoints.
 
 ## License

@@ -12,7 +12,9 @@ import { useUIStore } from "~/hooks/useUIStore";
 import { useI18n } from "~/i18n";
 import {
 	useArchiveEmail,
+	useDeleteEmail,
 	useEmail,
+	useUnarchiveEmail,
 	useUpdateEmail,
 } from "~/queries/emails";
 import type { Email } from "~/types";
@@ -38,11 +40,19 @@ function EmailPanelSkeleton() {
 	);
 }
 
-export default function EmailPanel({ emailId }: { emailId: string }) {
+export default function EmailPanel({
+	emailId,
+	archived = false,
+}: {
+	emailId: string;
+	archived?: boolean;
+}) {
 	const { mailboxId } = useParams<{ mailboxId: string }>();
 	const { data: email } = useEmail(mailboxId, emailId);
 	const updateEmail = useUpdateEmail();
 	const archiveEmail = useArchiveEmail();
+	const unarchiveEmail = useUnarchiveEmail();
+	const deleteEmail = useDeleteEmail();
 	const { closePanel } = useUIStore();
 	const { t } = useI18n();
 
@@ -81,15 +91,32 @@ export default function EmailPanel({ emailId }: { emailId: string }) {
 		closePanel();
 	};
 
+	const handleRestore = () => {
+		if (!mailboxId) return;
+		unarchiveEmail.mutate({ mailboxId, id: email.id });
+		closePanel();
+	};
+
+	const handleDelete = () => {
+		if (!mailboxId) return;
+		if (!window.confirm(t("archive.deleteConfirm1"))) return;
+		if (!window.confirm(t("archive.deleteConfirm2"))) return;
+		deleteEmail.mutate({ mailboxId, id: email.id });
+		closePanel();
+	};
+
 	return (
 		<div className="flex flex-col h-full">
 			<EmailPanelToolbar
 				email={email}
+				archived={archived}
 				onBack={closePanel}
 				onToggleStar={toggleStar}
 				onToggleRead={toggleRead}
 				onViewSource={() => setSourceViewEmail(email)}
-				onArchive={handleArchive}
+				onArchive={archived ? undefined : handleArchive}
+				onRestore={archived ? handleRestore : undefined}
+				onDelete={archived ? handleDelete : undefined}
 			/>
 
 			<EmailPanelHeader

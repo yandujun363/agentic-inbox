@@ -5,12 +5,14 @@
 import { Button, Tooltip, useKumoToastManager } from "@cloudflare/kumo";
 import {
 	ArchiveIcon,
+	ArrowCounterClockwiseIcon,
 	ArrowLeftIcon,
 	CodeIcon,
 	EnvelopeOpenIcon,
 	EnvelopeSimpleIcon,
 	LinkIcon,
 	StarIcon,
+	TrashIcon,
 	XIcon,
 } from "@phosphor-icons/react";
 import { useI18n } from "~/i18n";
@@ -19,20 +21,26 @@ import type { Email } from "~/types";
 
 interface EmailPanelToolbarProps {
 	email: Email;
+	archived?: boolean;
 	onBack: () => void;
 	onToggleStar: () => void;
 	onToggleRead: () => void;
 	onViewSource: () => void;
-	onArchive: () => void;
+	onArchive?: () => void;
+	onRestore?: () => void;
+	onDelete?: () => void;
 }
 
 export default function EmailPanelToolbar({
 	email,
+	archived = false,
 	onBack,
 	onToggleStar,
 	onToggleRead,
 	onViewSource,
 	onArchive,
+	onRestore,
+	onDelete,
 }: EmailPanelToolbarProps) {
 	const { t } = useI18n();
 	const toastManager = useKumoToastManager();
@@ -123,16 +131,45 @@ export default function EmailPanelToolbar({
 						aria-label={t("panel.viewSource")}
 					/>
 				</Tooltip>
-				<Tooltip content={t("panel.archive")} side="bottom" asChild>
-					<Button
-						variant="ghost"
-						shape="square"
-						size="sm"
-						icon={<ArchiveIcon size={18} />}
-						onClick={onArchive}
-						aria-label={t("panel.archive")}
-					/>
-				</Tooltip>
+
+				{archived ? (
+					<>
+						<Tooltip content={t("archive.restore")} side="bottom" asChild>
+							<Button
+								variant="ghost"
+								shape="square"
+								size="sm"
+								icon={<ArrowCounterClockwiseIcon size={18} />}
+								onClick={onRestore}
+								aria-label={t("archive.restore")}
+							/>
+						</Tooltip>
+						<Tooltip content={t("archive.delete")} side="bottom" asChild>
+							<Button
+								variant="ghost"
+								shape="square"
+								size="sm"
+								icon={
+									<TrashIcon size={18} className="text-kumo-destructive" />
+								}
+								onClick={onDelete}
+								aria-label={t("archive.delete")}
+							/>
+						</Tooltip>
+					</>
+				) : (
+					<Tooltip content={t("panel.archive")} side="bottom" asChild>
+						<Button
+							variant="ghost"
+							shape="square"
+							size="sm"
+							icon={<ArchiveIcon size={18} />}
+							onClick={onArchive}
+							aria-label={t("panel.archive")}
+						/>
+					</Tooltip>
+				)}
+
 				<Tooltip content={t("panel.close")} side="bottom" asChild>
 					<Button
 						variant="ghost"
