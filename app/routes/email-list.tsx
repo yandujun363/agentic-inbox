@@ -4,11 +4,11 @@
 
 import { Button, Pagination, Tooltip } from "@cloudflare/kumo";
 import {
+	ArchiveIcon,
 	ArrowsClockwiseIcon,
 	EnvelopeOpenIcon,
 	EnvelopeSimpleIcon,
 	StarIcon,
-	TrashIcon,
 	TrayIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,7 +20,7 @@ import { useUIStore } from "~/hooks/useUIStore";
 import { useI18n } from "~/i18n";
 import { formatListDate, getSnippetText } from "~/lib/utils";
 import {
-	useDeleteEmail,
+	useArchiveEmail,
 	useEmails,
 	useUpdateEmail,
 } from "~/queries/emails";
@@ -62,7 +62,7 @@ export default function EmailListRoute() {
 
 	const queryClient = useQueryClient();
 	const updateEmail = useUpdateEmail();
-	const deleteEmail = useDeleteEmail();
+	const archiveEmail = useArchiveEmail();
 
 	const params = useMemo(
 		() => ({
@@ -117,12 +117,12 @@ export default function EmailListRoute() {
 		}
 	};
 
-	const handleDelete = (event: React.MouseEvent, emailId: string) => {
+	const handleArchive = (event: React.MouseEvent, emailId: string) => {
 		event.preventDefault();
 		event.stopPropagation();
 		if (!mailboxId) return;
-		if (!window.confirm(t("list.deleteConfirm"))) return;
-		deleteEmail.mutate({ mailboxId, id: emailId });
+		if (!window.confirm(t("panel.archiveConfirm"))) return;
+		archiveEmail.mutate({ mailboxId, id: emailId });
 		if (selectedEmailId === emailId) closePanel();
 	};
 
@@ -309,14 +309,14 @@ export default function EmailListRoute() {
 												}
 											/>
 										</Tooltip>
-										<Tooltip content={t("common.delete")} asChild>
+										<Tooltip content={t("panel.archive")} asChild>
 											<Button
 												variant="ghost"
 												shape="square"
 												size="sm"
-												icon={<TrashIcon size={14} />}
-												onClick={(event) => handleDelete(event, email.id)}
-												aria-label={t("list.deleteAria")}
+												icon={<ArchiveIcon size={14} />}
+												onClick={(event) => handleArchive(event, email.id)}
+												aria-label={t("panel.archive")}
 											/>
 										</Tooltip>
 									</div>

@@ -2,17 +2,19 @@
 // Licensed under the Apache 2.0 license found in the LICENSE file or at:
 //     https://opensource.org/licenses/Apache-2.0
 
-import { Button, Tooltip } from "@cloudflare/kumo";
+import { Button, Tooltip, useKumoToastManager } from "@cloudflare/kumo";
 import {
+	ArchiveIcon,
 	ArrowLeftIcon,
 	CodeIcon,
 	EnvelopeOpenIcon,
 	EnvelopeSimpleIcon,
+	LinkIcon,
 	StarIcon,
-	TrashIcon,
 	XIcon,
 } from "@phosphor-icons/react";
 import { useI18n } from "~/i18n";
+import { copyText, getObsUrl } from "~/lib/utils";
 import type { Email } from "~/types";
 
 interface EmailPanelToolbarProps {
@@ -21,7 +23,7 @@ interface EmailPanelToolbarProps {
 	onToggleStar: () => void;
 	onToggleRead: () => void;
 	onViewSource: () => void;
-	onDelete: () => void;
+	onArchive: () => void;
 }
 
 export default function EmailPanelToolbar({
@@ -30,9 +32,19 @@ export default function EmailPanelToolbar({
 	onToggleStar,
 	onToggleRead,
 	onViewSource,
-	onDelete,
+	onArchive,
 }: EmailPanelToolbarProps) {
 	const { t } = useI18n();
+	const toastManager = useKumoToastManager();
+
+	const handleCopyObsUrl = async () => {
+		const ok = await copyText(getObsUrl(email.id));
+		if (ok) {
+			toastManager.add({ title: t("panel.obsUrlCopied") });
+		} else {
+			toastManager.add({ title: t("panel.obsUrlCopyFailed"), variant: "error" });
+		}
+	};
 
 	return (
 		<div className="flex items-center gap-1 px-3 py-2 border-b border-kumo-line shrink-0 md:px-4">
@@ -68,9 +80,7 @@ export default function EmailPanelToolbar({
 			</Tooltip>
 
 			<Tooltip
-				content={
-					email.read ? t("panel.markUnread") : t("panel.markRead")
-				}
+				content={email.read ? t("panel.markUnread") : t("panel.markRead")}
 				side="bottom"
 				asChild
 			>
@@ -93,6 +103,16 @@ export default function EmailPanelToolbar({
 			</Tooltip>
 
 			<div className="ml-auto flex items-center gap-0.5">
+				<Tooltip content={t("panel.copyObsUrl")} side="bottom" asChild>
+					<Button
+						variant="ghost"
+						shape="square"
+						size="sm"
+						icon={<LinkIcon size={18} />}
+						onClick={handleCopyObsUrl}
+						aria-label={t("panel.copyObsUrl")}
+					/>
+				</Tooltip>
 				<Tooltip content={t("panel.viewSource")} side="bottom" asChild>
 					<Button
 						variant="ghost"
@@ -103,14 +123,14 @@ export default function EmailPanelToolbar({
 						aria-label={t("panel.viewSource")}
 					/>
 				</Tooltip>
-				<Tooltip content={t("panel.delete")} side="bottom" asChild>
+				<Tooltip content={t("panel.archive")} side="bottom" asChild>
 					<Button
 						variant="ghost"
 						shape="square"
 						size="sm"
-						icon={<TrashIcon size={18} />}
-						onClick={onDelete}
-						aria-label={t("panel.delete")}
+						icon={<ArchiveIcon size={18} />}
+						onClick={onArchive}
+						aria-label={t("panel.archive")}
 					/>
 				</Tooltip>
 				<Tooltip content={t("panel.close")} side="bottom" asChild>

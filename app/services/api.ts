@@ -77,8 +77,11 @@ function put<T>(path: string, body?: unknown) {
 	});
 }
 
-function remove<T>(path: string) {
-	return request<T>(path, { method: "DELETE" });
+function post<T>(path: string, body?: unknown) {
+	return request<T>(path, {
+		method: "POST",
+		body: body != null ? JSON.stringify(body) : undefined,
+	});
 }
 
 interface EmailListResponse {
@@ -127,9 +130,14 @@ const api = {
 			data,
 		),
 
-	deleteEmail: (mailboxId: string, emailId: string) =>
-		remove<void>(
-			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}`,
+	archiveEmail: (mailboxId: string, emailId: string) =>
+		post<void>(
+			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}/archive`,
+		),
+
+	unarchiveEmail: (mailboxId: string, emailId: string) =>
+		post<void>(
+			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}/unarchive`,
 		),
 
 	searchEmails: async (

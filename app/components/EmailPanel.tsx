@@ -11,7 +11,7 @@ import SingleMessageView from "~/components/email-panel/SingleMessageView";
 import { useUIStore } from "~/hooks/useUIStore";
 import { useI18n } from "~/i18n";
 import {
-	useDeleteEmail,
+	useArchiveEmail,
 	useEmail,
 	useUpdateEmail,
 } from "~/queries/emails";
@@ -42,7 +42,7 @@ export default function EmailPanel({ emailId }: { emailId: string }) {
 	const { mailboxId } = useParams<{ mailboxId: string }>();
 	const { data: email } = useEmail(mailboxId, emailId);
 	const updateEmail = useUpdateEmail();
-	const deleteEmail = useDeleteEmail();
+	const archiveEmail = useArchiveEmail();
 	const { closePanel } = useUIStore();
 	const { t } = useI18n();
 
@@ -74,10 +74,10 @@ export default function EmailPanel({ emailId }: { emailId: string }) {
 		}
 	};
 
-	const handleDelete = () => {
+	const handleArchive = () => {
 		if (!mailboxId) return;
-		if (!window.confirm(t("panel.deleteConfirm"))) return;
-		deleteEmail.mutate({ mailboxId, id: email.id });
+		if (!window.confirm(t("panel.archiveConfirm"))) return;
+		archiveEmail.mutate({ mailboxId, id: email.id });
 		closePanel();
 	};
 
@@ -89,7 +89,7 @@ export default function EmailPanel({ emailId }: { emailId: string }) {
 				onToggleStar={toggleStar}
 				onToggleRead={toggleRead}
 				onViewSource={() => setSourceViewEmail(email)}
-				onDelete={handleDelete}
+				onArchive={handleArchive}
 			/>
 
 			<EmailPanelHeader

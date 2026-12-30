@@ -86,11 +86,11 @@ export function useUpdateEmail() {
 	});
 }
 
-export function useDeleteEmail() {
+export function useArchiveEmail() {
 	const invalidate = useInvalidateEmailData();
 	return useMutation({
 		mutationFn: ({ mailboxId, id }: { mailboxId: string; id: string }) =>
-			api.deleteEmail(mailboxId, id),
+			api.archiveEmail(mailboxId, id),
 		onSuccess: (_data, { mailboxId }) => invalidate(mailboxId),
 	});
 }

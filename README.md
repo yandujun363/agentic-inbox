@@ -1,12 +1,13 @@
 # Treehole Mailbox Frontend
 
-> **This branch (`treehole-readonly`) is a read-only viewer for the self-hosted
-> `treehole-mailbox-backend`. Do not use it as a general-purpose mail client.**
+> **This branch (`treehole-readonly`) is a receive-only treehole viewer for the
+> self-hosted `treehole-mailbox-backend`. Do not use it as a general-purpose
+> mail client.**
 >
 > - It cannot send, reply, forward, or manage drafts.
 > - It has no Workers / Durable Objects backend, no AI agent, and no MCP endpoint.
-> - It only reads from `treehole-mailbox-backend`'s API and expects nginx (or
->   the Vite dev proxy) to inject the read token.
+> - It talks only to `treehole-mailbox-backend`'s API and expects nginx (or the
+>   Vite dev proxy) to inject the read token.
 >
 > Upstream project: [`cloudflare/agentic-inbox`](https://github.com/cloudflare/agentic-inbox)
 > (Apache-2.0). This fork keeps the mailbox UI and replaces the backend with a
@@ -19,6 +20,8 @@
 - **Removed** the Workers backend (`workers/`), Durable Objects, R2/D1 bindings,
   AI agent, MCP, and mailbox settings.
 - **Removed** threads, moving between folders, and draft handling.
+- **Replaced delete with archive**: archiving hides a submission from the
+  mailbox lists. True delete is not offered.
 - Converted the app from SSR to a static SPA (`ssr: false`), ready to serve from
   nginx.
 - Reworked folders to be the backend's operator-managed categories. `inbox`
@@ -26,7 +29,8 @@
 - Adapted the API client to `treehole-mailbox-backend`.
 - Added English / Chinese UI (lightweight built-in i18n, no runtime dependency).
 - Added an OBS browser-source view that reuses the normal reading pane in
-  full screen and hides the sender header.
+  full screen and hides the sender header. The message toolbar can copy the
+  per-message OBS URL (`<origin>/obs/<email-id>`).
 
 ## Requirements
 
@@ -107,6 +111,11 @@ body, attachments) in a full-screen layout. It hides the sender header block
 containing From / To / date, so submitter details are not shown on stream.
 SPA fallback (`try_files ... /index.html`) is required for `/obs`.
 
+Use the **Copy OBS URL** action in the message toolbar (the link icon next to
+View source) to copy the current message's URL. It always includes the message
+ID, e.g. `http://<host>/obs/<email-id>`, so OBS can pin one submission instead
+of showing the latest one.
+
 ## API routes used
 
 | Method | Path | Use |
@@ -116,7 +125,7 @@ SPA fallback (`try_files ... /index.html`) is required for `/obs`.
 | `GET` | `/api/v1/mailboxes/:id/emails` | list / search |
 | `GET` | `/api/v1/mailboxes/:id/emails/:emailId` | detail |
 | `PUT` | `/api/v1/mailboxes/:id/emails/:emailId` | read / star flags |
-| `DELETE` | `/api/v1/mailboxes/:id/emails/:emailId` | soft delete |
+| `POST` | `/api/v1/mailboxes/:id/emails/:emailId/archive` | archive (hide) |
 | `GET` | `/api/v1/mailboxes/:id/emails/:emailId/attachments/:attachmentId` | attachments |
 
 The backend is receive-only; this app has no send endpoints.
