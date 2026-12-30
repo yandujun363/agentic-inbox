@@ -6,22 +6,9 @@ body {
   margin: 0;
 }
 
-/* TipTap list styles */
-.ProseMirror ul {
-  list-style-type: disc;
-  padding-left: 1.5em;
-  margin-top: 0.5em;
-  margin-bottom: 0.5em;
-}
-
-.ProseMirror ol {
-  list-style-type: decimal;
-  padding-left: 1.5em;
-  margin-top: 0.5em;
-  margin-bottom: 0.5em;
-}
-
-.ProseMirror li {
-  margin-top: 0.25em;
-  margin-bottom: 0.25em;
+/* OBS browser source: let the page background be transparent so the
+   header card can be composited over a scene. */
+html.obs-mode,
+body.obs-mode {
+  background: transparent !important;
 }

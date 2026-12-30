@@ -11,8 +11,12 @@ import {
 	TooltipProvider,
 } from "@cloudflare/kumo";
 import { WarningIcon } from "@phosphor-icons/react";
-import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { forwardRef, useState } from "react";
+import {
+	MutationCache,
+	QueryClient,
+	QueryClientProvider,
+} from "@tanstack/react-query";
+import { forwardRef } from "react";
 import {
 	isRouteErrorResponse,
 	Links,
@@ -23,6 +27,7 @@ import {
 	ScrollRestoration,
 } from "react-router";
 import { ApiError } from "~/services/api";
+import { I18nProvider, useI18n } from "~/i18n";
 import "./index.css";
 
 function makeQueryClient() {
@@ -33,7 +38,11 @@ function makeQueryClient() {
 				refetchOnWindowFocus: false,
 				retry: (failureCount, error) => {
 					// Don't retry 4xx errors (not found, unauthorized, etc.)
-					if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+					if (
+						error instanceof ApiError &&
+						error.status >= 400 &&
+						error.status < 500
+					) {
 						return false;
 					}
 					return failureCount < 2;
@@ -42,26 +51,14 @@ function makeQueryClient() {
 		},
 		mutationCache: new MutationCache({
 			onError: (error) => {
-				// Global fallback for mutations that don't handle errors themselves.
-				// Consumers using mutateAsync + try/catch handle their own errors.
 				console.error("Mutation failed:", error);
 			},
 		}),
 	});
 }
 
-// Lazy singleton for the browser — avoids module-scope instantiation that
-// leaks cache across SSR requests.
-let browserQueryClient: QueryClient | undefined;
-function getQueryClient() {
-	if (typeof window === "undefined") {
-		// SSR: always create a fresh client per request to prevent cross-user cache leaks
-		return makeQueryClient();
-	}
-	// Browser: reuse the same client across navigations
-	if (!browserQueryClient) browserQueryClient = makeQueryClient();
-	return browserQueryClient;
-}
+// This is a pure client-side SPA, so a module-level client is fine.
+const queryClient = makeQueryClient();
 
 const KumoLink = forwardRef<
 	HTMLAnchorElement,
@@ -87,15 +84,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
 					href="/favicon.ico"
 					sizes="48x48 32x32 16x16"
 				/>
-				<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-				<title>Agentic Inbox</title>
+				<meta
+					name="viewport"
+					content="width=device-width, initial-scale=1.0"
+				/>
+				<title>Treehole Mailbox</title>
 				<Meta />
 				<Links />
 			</head>
 			<body className="bg-kumo-recessed text-kumo-default antialiased">
-				{children}
-				<ScrollRestoration />
-				<Scripts />
+				<I18nProvider>
+					{children}
+					<ScrollRestoration />
+					<Scripts />
+				</I18nProvider>
 			</body>
 		</html>
 	);
@@ -110,9 +112,6 @@ export function HydrateFallback() {
 }
 
 export default function App() {
-	// Use useState to ensure each SSR request gets a fresh client while the
-	// browser reuses the same singleton across navigations.
-	const [queryClient] = useState(getQueryClient);
 	return (
 		<QueryClientProvider client={queryClient}>
 			<LinkProvider component={KumoLink}>
@@ -127,18 +126,18 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: { error: unknown }) {
-	let title = "Something went wrong";
-	let description = "An unexpected error occurred. Please try again.";
+	const { t } = useI18n();
+	let title = t("error.title");
+	let description = t("error.description");
 	let status: number | null = null;
 
 	if (isRouteErrorResponse(error)) {
 		status = error.status;
 		if (error.status === 404) {
-			title = "Page not found";
-			description =
-				"The page you're looking for doesn't exist or has been moved.";
+			title = t("error.pageNotFoundTitle");
+			description = t("error.pageNotFoundDescription");
 		} else {
-			title = `Error ${error.status}`;
+			title = t("error.http", { status: error.status });
 			description = error.statusText || description;
 		}
 	} else if (error instanceof Error && import.meta.env.DEV) {
@@ -149,7 +148,7 @@ export function ErrorBoundary({ error }: { error: unknown }) {
 		<div className="flex items-center justify-center min-h-screen p-8">
 			<Empty
 				icon={<WarningIcon size={48} className="text-kumo-inactive" />}
-				title={status === 404 ? "404 — Page not found" : title}
+				title={status === 404 ? `404 — ${t("error.pageNotFoundTitle")}` : title}
 				description={description}
 				contents={
 					<Button
@@ -158,7 +157,7 @@ export function ErrorBoundary({ error }: { error: unknown }) {
 							window.location.href = "/";
 						}}
 					>
-						Go Home
+						{t("error.home")}
 					</Button>
 				}
 			/>

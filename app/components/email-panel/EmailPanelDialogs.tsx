@@ -3,6 +3,7 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 import { Button, Dialog } from "@cloudflare/kumo";
+import { useI18n } from "~/i18n";
 import { downloadFile } from "~/lib/utils";
 import type { Email } from "~/types";
 
@@ -19,26 +20,30 @@ interface EmailPanelDialogsProps {
 }
 
 function getSourceHeaders(msg: Email): { key: string; value: string }[] {
+	// The treehole backend returns structured headers from /headers and detail.
+	if (Array.isArray(msg.headers) && msg.headers.length > 0) {
+		return msg.headers.map((header) => ({
+			key: header.originalKey || header.key || "",
+			value: String(header.value || ""),
+		}));
+	}
+
+	// Backend also returns a plain "Key: value\n" text form.
 	if (msg.raw_headers) {
-		try {
-			const parsed = JSON.parse(msg.raw_headers);
-			if (Array.isArray(parsed)) {
-				return parsed.map((header) => ({
-					key: header.key || header.name || "",
-					value: String(header.value || ""),
-				}));
-			}
-			if (typeof parsed === "object" && parsed !== null) {
-				return Object.entries(parsed).map(([key, value]) => ({
-					key,
-					value: String(value),
-				}));
-			}
-		} catch {
-			// Fall through to field-based headers.
+		const lines = msg.raw_headers.split(/\r?\n/).filter((line) => line.trim());
+		if (lines.length > 0) {
+			return lines.map((line) => {
+				const separator = line.indexOf(":");
+				if (separator < 0) return { key: "", value: line };
+				return {
+					key: line.slice(0, separator).trim(),
+					value: line.slice(separator + 1).trim(),
+				};
+			});
 		}
 	}
 
+	// Compatibility fallback for the upstream shape.
 	const headers: { key: string; value: string }[] = [];
 	if (msg.sender) headers.push({ key: "From", value: msg.sender });
 	if (msg.recipient) headers.push({ key: "To", value: msg.recipient });
@@ -46,12 +51,8 @@ function getSourceHeaders(msg: Email): { key: string; value: string }[] {
 	if (msg.bcc) headers.push({ key: "Bcc", value: msg.bcc });
 	if (msg.subject) headers.push({ key: "Subject", value: msg.subject });
 	if (msg.date) headers.push({ key: "Date", value: msg.date });
-	if (msg.message_id) headers.push({ key: "Message-ID", value: msg.message_id });
-	if (msg.in_reply_to) headers.push({ key: "In-Reply-To", value: msg.in_reply_to });
-	if (msg.email_references) {
-		headers.push({ key: "References", value: msg.email_references });
-	}
-	if (msg.thread_id) headers.push({ key: "X-Thread-ID", value: msg.thread_id });
+	if (msg.message_id)
+		headers.push({ key: "Message-ID", value: msg.message_id });
 	return headers;
 }
 
@@ -61,7 +62,10 @@ export default function EmailPanelDialogs({
 	onCloseSource,
 	onClosePreview,
 }: EmailPanelDialogsProps) {
-	const sourceHeaders = sourceViewEmail ? getSourceHeaders(sourceViewEmail) : [];
+	const { t } = useI18n();
+	const sourceHeaders = sourceViewEmail
+		? getSourceHeaders(sourceViewEmail)
+		: [];
 
 	return (
 		<>
@@ -73,21 +77,20 @@ export default function EmailPanelDialogs({
 			>
 				<Dialog size="lg">
 					<Dialog.Title>
-						Email Source Headers
-						{sourceViewEmail && (
-							<span className="text-sm font-normal text-kumo-subtle ml-2">
-								{sourceViewEmail.subject}
-							</span>
-						)}
+						{sourceViewEmail?.subject
+							? t("panel.sourceTitleWithSubject", {
+									subject: sourceViewEmail.subject,
+								})
+							: t("panel.sourceTitle")}
 					</Dialog.Title>
 					{sourceViewEmail && (
 						<div className="mt-4 max-h-[60vh] overflow-y-auto">
 							<table className="w-full text-sm border-collapse">
 								<tbody>
-									{sourceHeaders.map((header, idx) => (
+									{sourceHeaders.map((header, index) => (
 										<tr
-											key={`${header.key}-${idx}`}
-											className={idx % 2 === 0 ? "bg-kumo-tint/50" : ""}
+											key={`${header.key}-${index}`}
+											className={index % 2 === 0 ? "bg-kumo-tint/50" : ""}
 										>
 											<td className="py-1.5 px-3 font-mono font-semibold text-kumo-default whitespace-nowrap align-top w-[160px]">
 												{header.key}
@@ -101,7 +104,7 @@ export default function EmailPanelDialogs({
 							</table>
 							{sourceHeaders.length === 0 && (
 								<p className="text-sm text-kumo-subtle text-center py-8">
-									No header data available for this email.
+									{t("panel.noHeaders")}
 								</p>
 							)}
 						</div>
@@ -109,7 +112,7 @@ export default function EmailPanelDialogs({
 					<div className="flex justify-end mt-4">
 						<Dialog.Close>
 							<Button variant="secondary" size="sm">
-								Close
+								{t("common.close")}
 							</Button>
 						</Dialog.Close>
 					</div>
@@ -143,11 +146,11 @@ export default function EmailPanelDialogs({
 								}
 							}}
 						>
-							Download Original
+							{t("panel.downloadOriginal")}
 						</Button>
 						<Dialog.Close>
 							<Button variant="primary" size="sm">
-								Close
+								{t("common.close")}
 							</Button>
 						</Dialog.Close>
 					</div>

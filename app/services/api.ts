@@ -1,9 +1,17 @@
-// Copyright (c) 2026 Cloudflare, Inc.
-// Licensed under the Apache 2.0 license found in the LICENSE file or at:
-//     https://opensource.org/licenses/Apache-2.0
+// API client for treehole-mailbox-backend.
+//
+// Requests go to the same-origin /api/v1 prefix. In production nginx proxies
+// that path to the backend and injects the read token; in development Vite's
+// proxy does the same. The browser never needs to hold the token.
 
-import type { Email, Folder, Mailbox } from "~/types";
+import type {
+	Email,
+	EmailHeadersResponse,
+	Folder,
+	Mailbox,
+} from "~/types";
 
+const API_BASE = "/api/v1";
 const REQUEST_TIMEOUT_MS = 30_000;
 
 export class ApiError extends Error {
@@ -11,155 +19,130 @@ export class ApiError extends Error {
 	body: Record<string, unknown>;
 
 	constructor(status: number, body: Record<string, unknown>) {
-		super((body.error as string) || `Request failed: ${status}`);
+		super(
+			(typeof body.error === "string" && body.error) ||
+				`Request failed: ${status}`,
+		);
 		this.name = "ApiError";
 		this.status = status;
 		this.body = body;
 	}
 }
 
-async function request<T>(
-	url: string,
-	options: RequestInit = {},
-): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-	// Combine caller signal (e.g. TanStack Query abort) with our timeout signal
 	const signal = options.signal
 		? AbortSignal.any([options.signal, controller.signal])
 		: controller.signal;
 
 	try {
-		const res = await fetch(url, {
+		const headers = new Headers(options.headers);
+		if (!headers.has("Accept")) headers.set("Accept", "application/json");
+		if (options.body && !headers.has("Content-Type")) {
+			headers.set("Content-Type", "application/json");
+		}
+
+		const response = await fetch(`${API_BASE}${path}`, {
 			...options,
+			headers,
 			signal,
-			headers: {
-				"Content-Type": "application/json",
-				...(options.headers as Record<string, string>),
-			},
 		});
 
-		if (!res.ok) {
-			const body = await res.json().catch(() => ({}));
-			throw new ApiError(res.status, body as Record<string, unknown>);
+		if (!response.ok) {
+			const body = await response.json().catch(() => ({}));
+			throw new ApiError(response.status, body as Record<string, unknown>);
 		}
 
-		if (res.status === 204) return undefined as T;
+		if (response.status === 204) return undefined as T;
 
-		const contentType = res.headers.get("content-type") ?? "";
+		const contentType = response.headers.get("content-type") ?? "";
 		if (contentType.includes("application/json")) {
-			return res.json() as Promise<T>;
+			return (await response.json()) as T;
 		}
-		return res.blob() as unknown as T;
+		return (await response.blob()) as unknown as T;
 	} finally {
 		clearTimeout(timeout);
 	}
 }
 
-function get<T>(url: string, opts?: { params?: Record<string, string>; responseType?: string; signal?: AbortSignal }) {
-	const query = opts?.params ? `?${new URLSearchParams(opts.params)}` : "";
-	return request<T>(`${url}${query}`, {
-		method: "GET",
-		signal: opts?.signal,
-		...(opts?.responseType === "blob" ? { headers: { Accept: "*/*" } } : {}),
-	});
+function get<T>(path: string, opts?: { signal?: AbortSignal }) {
+	return request<T>(path, { method: "GET", signal: opts?.signal });
 }
 
-function post<T>(url: string, body?: unknown, opts?: { signal?: AbortSignal }) {
-	return request<T>(url, {
-		method: "POST",
-		signal: opts?.signal,
-		body: body != null ? JSON.stringify(body) : undefined,
-	});
-}
-
-function put<T>(url: string, body?: unknown) {
-	return request<T>(url, {
+function put<T>(path: string, body?: unknown) {
+	return request<T>(path, {
 		method: "PUT",
 		body: body != null ? JSON.stringify(body) : undefined,
 	});
 }
 
-function del<T>(url: string) {
-	return request<T>(url, { method: "DELETE" });
+function remove<T>(path: string) {
+	return request<T>(path, { method: "DELETE" });
 }
-
-// ---------- Typed response shapes ----------
 
 interface EmailListResponse {
 	emails: Email[];
 	totalCount: number;
 }
 
-// ---------- API client ----------
-
 const api = {
-	// Config
 	getConfig: () =>
-		get<{ domains: string[]; emailAddresses: string[] }>("/api/v1/config"),
+		get<{ domains: string[]; emailAddresses: string[]; mailboxId: string }>(
+			"/config",
+		),
 
-	// Mailboxes
-	listMailboxes: () => get<Mailbox[]>("/api/v1/mailboxes"),
-	createMailbox: (email: string, name: string, settings?: unknown) =>
-		post<Mailbox>("/api/v1/mailboxes", { email, name, settings }),
+	listMailboxes: () => get<Mailbox[]>("/mailboxes"),
 	getMailbox: (mailboxId: string) =>
-		get<Mailbox>(`/api/v1/mailboxes/${mailboxId}`),
-	updateMailbox: (mailboxId: string, settings: unknown) =>
-		put<Mailbox>(`/api/v1/mailboxes/${mailboxId}`, { settings }),
-	deleteMailbox: (mailboxId: string) =>
-		del<void>(`/api/v1/mailboxes/${mailboxId}`),
+		get<Mailbox>(`/mailboxes/${encodeURIComponent(mailboxId)}`),
 
-	// Emails
-	listEmails: (mailboxId: string, params: Record<string, string>, opts?: { signal?: AbortSignal }) =>
-		get<EmailListResponse | Email[]>(`/api/v1/mailboxes/${mailboxId}/emails`, { params, signal: opts?.signal }),
-	sendEmail: (mailboxId: string, email: unknown) =>
-		post<void>(`/api/v1/mailboxes/${mailboxId}/emails`, email),
-	getEmail: (mailboxId: string, id: string, opts?: { signal?: AbortSignal }) =>
-		get<Email>(`/api/v1/mailboxes/${mailboxId}/emails/${id}`, { signal: opts?.signal }),
-	updateEmail: (mailboxId: string, id: string, data: unknown) =>
-		put<Email>(`/api/v1/mailboxes/${mailboxId}/emails/${id}`, data),
-	deleteEmail: (mailboxId: string, id: string) =>
-		del<void>(`/api/v1/mailboxes/${mailboxId}/emails/${id}`),
-	moveEmail: (mailboxId: string, id: string, folderId: string) =>
-		post<void>(`/api/v1/mailboxes/${mailboxId}/emails/${id}/move`, { folderId }),
-	getThread: (mailboxId: string, threadId: string, opts?: { signal?: AbortSignal }) =>
-		get<Email[]>(`/api/v1/mailboxes/${mailboxId}/threads/${threadId}`, { signal: opts?.signal }),
-	markThreadRead: (mailboxId: string, threadId: string) =>
-		post<void>(`/api/v1/mailboxes/${mailboxId}/threads/${threadId}/read`),
-	getAttachment: (mailboxId: string, emailId: string, attachmentId: string) =>
-		get<Blob>(`/api/v1/mailboxes/${mailboxId}/emails/${emailId}/attachments/${attachmentId}`, { responseType: "blob" }),
-	saveDraft: (
-		mailboxId: string,
-		draft: {
-			to?: string;
-			cc?: string;
-			bcc?: string;
-			subject?: string;
-			body: string;
-			in_reply_to?: string;
-			thread_id?: string;
-			draft_id?: string;
-		},
-	) => post<{ draft_id: string }>(`/api/v1/mailboxes/${mailboxId}/drafts`, draft),
-	replyToEmail: (mailboxId: string, emailId: string, email: unknown) =>
-		post<void>(`/api/v1/mailboxes/${mailboxId}/emails/${emailId}/reply`, email),
-	forwardEmail: (mailboxId: string, emailId: string, email: unknown) =>
-		post<void>(`/api/v1/mailboxes/${mailboxId}/emails/${emailId}/forward`, email),
-
-	// Folders
 	listFolders: (mailboxId: string) =>
-		get<Folder[]>(`/api/v1/mailboxes/${mailboxId}/folders`),
-	createFolder: (mailboxId: string, name: string) =>
-		post<Folder>(`/api/v1/mailboxes/${mailboxId}/folders`, { name }),
-	updateFolder: (mailboxId: string, id: string, name: string) =>
-		put<Folder>(`/api/v1/mailboxes/${mailboxId}/folders/${id}`, { name }),
-	deleteFolder: (mailboxId: string, id: string) =>
-		del<void>(`/api/v1/mailboxes/${mailboxId}/folders/${id}`),
+		get<Folder[]>(`/mailboxes/${encodeURIComponent(mailboxId)}/folders`),
 
-	// Search
-	searchEmails: (mailboxId: string, params: Record<string, string>) =>
-		get<EmailListResponse | Email[]>(`/api/v1/mailboxes/${mailboxId}/search`, { params }),
+	listEmails: (
+		mailboxId: string,
+		params: Record<string, string>,
+		opts?: { signal?: AbortSignal },
+	) => {
+		const query = new URLSearchParams(params).toString();
+		return get<EmailListResponse | Email[]>(
+			`/mailboxes/${encodeURIComponent(mailboxId)}/emails${query ? `?${query}` : ""}`,
+			opts,
+		);
+	},
+
+	getEmail: (
+		mailboxId: string,
+		emailId: string,
+		opts?: { signal?: AbortSignal },
+	) =>
+		get<Email>(
+			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}`,
+			opts,
+		),
+
+	updateEmail: (mailboxId: string, emailId: string, data: unknown) =>
+		put<Email>(
+			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}`,
+			data,
+		),
+
+	deleteEmail: (mailboxId: string, emailId: string) =>
+		remove<void>(
+			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}`,
+		),
+
+	getEmailHeaders: (mailboxId: string, emailId: string) =>
+		get<EmailHeadersResponse>(
+			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}/headers`,
+		),
+
+	searchEmails: async (
+		mailboxId: string,
+		params: Record<string, string>,
+		opts?: { signal?: AbortSignal },
+	) => api.listEmails(mailboxId, params, opts),
 };
 
 export default api;

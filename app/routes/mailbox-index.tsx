@@ -3,7 +3,8 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 import { Navigate } from "react-router";
+import { INBOX } from "shared/folders";
 
 export default function MailboxIndexRoute() {
-  return <Navigate to="emails/inbox" replace />;
+	return <Navigate to={`emails/${INBOX}`} replace />;
 }

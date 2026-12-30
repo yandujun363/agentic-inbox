@@ -1,19 +1,10 @@
-// Copyright (c) 2026 Cloudflare, Inc.
-// Licensed under the Apache 2.0 license found in the LICENSE file or at:
-//     https://opensource.org/licenses/Apache-2.0
-
-export interface SignatureSettings {
-	enabled: boolean;
-	text: string;
-	html?: string;
-}
+// Types for the treehole-mailbox-backend API.
+// Kept close to cloudflare/agentic-inbox's Email / Folder / Mailbox shapes so
+// the existing UI components remain largely reusable.
 
 export interface MailboxSettings {
 	fromName?: string;
-	forwarding?: { enabled: boolean; email: string };
-	signature?: SignatureSettings;
-	autoReply?: { enabled: boolean; subject: string; message: string };
-	agentSystemPrompt?: string;
+	[key: string]: unknown;
 }
 
 export interface Mailbox {
@@ -23,31 +14,15 @@ export interface Mailbox {
 	settings?: MailboxSettings;
 }
 
-export interface Email {
-	id: string;
-	thread_id?: string | null;
-	folder_id?: string | null;
-	subject: string;
-	sender: string;
-	recipient: string;
-	cc?: string;
-	bcc?: string;
-	date: string;
-	read: boolean;
-	starred: boolean;
-	body?: string | null;
-	in_reply_to?: string | null;
-	email_references?: string | null;
-	message_id?: string | null;
-	raw_headers?: string | null;
-	attachments?: Attachment[];
-	snippet?: string | null;
-	// Thread aggregate fields (only present in threaded list view)
-	thread_count?: number;
-	thread_unread_count?: number;
-	participants?: string;
-	needs_reply?: boolean;
-	has_draft?: boolean;
+export interface EmailHeader {
+	key: string;
+	originalKey?: string;
+	value: string;
+}
+
+export interface EmailHeaderLine {
+	key: string;
+	line: string;
 }
 
 export interface Attachment {
@@ -55,12 +30,56 @@ export interface Attachment {
 	filename: string;
 	mimetype: string;
 	size: number;
-	content_id?: string;
-	disposition?: string;
+	content_id?: string | null;
+	disposition?: string | null;
+}
+
+export interface Email {
+	id: string;
+	folder_id?: string | null;
+	subject: string;
+	sender: string;
+	recipient: string;
+	cc?: string;
+	bcc?: string;
+	date: string;
+	received_at?: number;
+	read: boolean;
+	starred: boolean;
+	body?: string | null;
+	text?: string;
+	html?: string;
+	message_id?: string | null;
+	raw_headers?: string | null;
+	headers?: EmailHeader[];
+	header_lines?: EmailHeaderLine[];
+	attachments?: Attachment[];
+	snippet?: string | null;
+	has_attachments?: boolean;
+	attachment_count?: number;
+	category?: string;
+	requested_category?: string | null;
+	size_bytes?: number;
 }
 
 export interface Folder {
 	id: string;
 	name: string;
 	unreadCount: number;
+	totalCount?: number;
+}
+
+export interface EmailHeadersResponse {
+	id: string;
+	mailbox_id: string;
+	category: string;
+	from: string;
+	to: string;
+	subject: string;
+	date: string;
+	message_id: string | null;
+	received_at: number;
+	size_bytes?: number;
+	headers: EmailHeader[];
+	header_lines: EmailHeaderLine[];
 }

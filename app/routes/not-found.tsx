@@ -5,19 +5,21 @@
 import { Button, Empty } from "@cloudflare/kumo";
 import { WarningIcon } from "@phosphor-icons/react";
 import { useNavigate } from "react-router";
+import { useI18n } from "~/i18n";
 
 export default function NotFoundRoute() {
 	const navigate = useNavigate();
+	const { t } = useI18n();
 
 	return (
 		<div className="flex items-center justify-center min-h-screen">
 			<Empty
 				icon={<WarningIcon size={48} className="text-kumo-inactive" />}
-				title="404 -- Page Not Found"
-				description="The page you're looking for doesn't exist."
+				title={t("notFound.title")}
+				description={t("notFound.description")}
 				contents={
 					<Button variant="primary" size="sm" onClick={() => navigate("/")}>
-						Go Home
+						{t("notFound.home")}
 					</Button>
 				}
 			/>

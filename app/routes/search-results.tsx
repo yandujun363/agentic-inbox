@@ -6,37 +6,50 @@ import { Badge, Button, Loader, Pagination, Tooltip } from "@cloudflare/kumo";
 import { ArrowLeftIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
+import { INBOX, UNCATEGORIZED } from "shared/folders";
 import MailboxSplitView from "~/components/MailboxSplitView";
+import { useUIStore } from "~/hooks/useUIStore";
+import { useI18n } from "~/i18n";
 import { formatListDate, getSnippetText } from "~/lib/utils";
 import { useUpdateEmail } from "~/queries/emails";
-import { useSearchEmails, SEARCH_PAGE_SIZE } from "~/queries/search";
-import { useUIStore } from "~/hooks/useUIStore";
+import { SEARCH_PAGE_SIZE, useSearchEmails } from "~/queries/search";
 import type { Email } from "~/types";
 
 function highlightTerms(text: string, query: string): React.ReactNode {
 	if (!query || !text) return text;
-	const freeText = query.replace(/\b(?:from|to|subject|in|is|has|before|after):"[^"]*"/gi, "").replace(/\b(?:from|to|subject|in|is|has|before|after):\S+/gi, "").trim();
-	if (!freeText) return text;
 	try {
-		const escaped = freeText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 		const regex = new RegExp(`(${escaped})`, "gi");
 		const parts = text.split(regex);
 		if (parts.length === 1) return text;
-		// Use case-insensitive string comparison instead of regex.test() with g flag,
-		// which has stateful lastIndex causing alternating true/false results.
 		const lowerEscaped = escaped.toLowerCase();
-		return parts.map((part, i) => part.toLowerCase() === lowerEscaped ? <mark key={i} className="bg-kumo-warning-muted text-kumo-default rounded-sm px-0.5">{part}</mark> : part);
-	} catch { return text; }
+		return parts.map((part, index) =>
+			part.toLowerCase() === lowerEscaped ? (
+				<mark
+					key={index}
+					className="bg-kumo-warning-muted text-kumo-default rounded-sm px-0.5"
+				>
+					{part}
+				</mark>
+			) : (
+				part
+			),
+		);
+	} catch {
+		return text;
+	}
 }
 
 export default function SearchResultsRoute() {
 	const { mailboxId } = useParams<{ mailboxId: string }>();
 	const [searchParams] = useSearchParams();
 	const navigate = useNavigate();
-	const { selectedEmailId, isComposing, selectEmail, closePanel } = useUIStore();
+	const { t } = useI18n();
+	const { selectedEmailId, selectEmail, closePanel } = useUIStore();
 	const updateEmail = useUpdateEmail();
 	const urlQuery = searchParams.get("q") || "";
 	const [page, setPage] = useState(1);
+
 	const searchKey = useMemo(
 		() => `${mailboxId ?? ""}::${urlQuery}`,
 		[mailboxId, urlQuery],
@@ -46,10 +59,7 @@ export default function SearchResultsRoute() {
 	const currentPage = searchChanged ? 1 : page;
 
 	useEffect(() => {
-		if (!searchChanged) {
-			return;
-		}
-
+		if (!searchChanged) return;
 		prevSearchKeyRef.current = searchKey;
 		setPage(1);
 		closePanel();
@@ -62,49 +72,157 @@ export default function SearchResultsRoute() {
 	);
 	const results = searchData?.results ?? [];
 	const totalCount = searchData?.totalCount ?? 0;
-	const isPanelOpen = selectedEmailId !== null || isComposing;
 
-	const handleRowClick = (email: Email) => { selectEmail(email.id); if (!email.read && mailboxId) updateEmail.mutate({ mailboxId, id: email.id, data: { read: true } }); };
-	const folderDisplayName = (name: string | null | undefined): string => { if (!name) return ""; const map: Record<string, string> = { inbox: "Inbox", sent: "Sent", draft: "Drafts", archive: "Archive", trash: "Trash" }; return map[name.toLowerCase()] || name; };
+	const handleRowClick = (email: Email) => {
+		selectEmail(email.id);
+		if (!email.read && mailboxId) {
+			updateEmail.mutate({
+				mailboxId,
+				id: email.id,
+				data: { read: true },
+			});
+		}
+	};
 
 	return (
-		<MailboxSplitView
-			selectedEmailId={selectedEmailId}
-			isComposing={isComposing}
-		>
-			<>
-				<div className="flex items-center gap-2 px-4 py-3.5 border-b border-kumo-line shrink-0 md:px-5">
-					<Tooltip content="Back to inbox" side="bottom" asChild><Button variant="ghost" shape="square" size="sm" icon={<ArrowLeftIcon size={18} />} onClick={() => navigate(`/mailbox/${mailboxId}/emails/inbox`)} aria-label="Back to inbox" /></Tooltip>
-					<div className="min-w-0 flex-1"><h1 className="text-lg font-semibold text-kumo-default truncate">Search Results</h1>{!isLoading && <span className="text-sm text-kumo-subtle">{totalCount} result{totalCount !== 1 ? "s" : ""}{urlQuery ? ` for "${urlQuery}"` : ""}</span>}</div>
+		<MailboxSplitView selectedEmailId={selectedEmailId}>
+			<div className="flex items-center gap-2 px-4 py-3.5 border-b border-kumo-line shrink-0 md:px-5">
+				<Tooltip content={t("search.back")} side="bottom" asChild>
+					<Button
+						variant="ghost"
+						shape="square"
+						size="sm"
+						icon={<ArrowLeftIcon size={18} />}
+						onClick={() => navigate(`/mailbox/${mailboxId}/emails/${INBOX}`)}
+						aria-label={t("search.back")}
+					/>
+				</Tooltip>
+				<div className="min-w-0 flex-1">
+					<h1 className="text-lg font-semibold text-kumo-default truncate">
+						{t("search.title")}
+					</h1>
+					{!isLoading && urlQuery && (
+						<span className="text-sm text-kumo-subtle">
+							{t(
+								totalCount === 1
+									? "search.countOne"
+									: "search.countMany",
+								{ count: totalCount, query: urlQuery },
+							)}
+						</span>
+					)}
 				</div>
-				<div className="flex-1 overflow-y-auto">
-					{isLoading ? <div className="flex justify-center py-16"><Loader size="lg" /></div> : results.length === 0 ? (
-						<div className="flex flex-col items-center justify-center py-24 px-6 text-center">
-							<div className="mb-4"><MagnifyingGlassIcon size={48} weight="thin" className="text-kumo-subtle" /></div>
-							<h3 className="text-base font-semibold text-kumo-default mb-1.5">No results found</h3>
-							<p className="text-sm text-kumo-subtle max-w-xs">{urlQuery ? `Nothing matched "${urlQuery}". Try different keywords or check your spelling.` : "Enter a search term to find emails by subject, sender, or content."}</p>
-							{urlQuery && <p className="text-xs text-kumo-subtle mt-3 max-w-sm">Tip: Use operators like <code className="bg-kumo-tint px-1 rounded">from:name</code>, <code className="bg-kumo-tint px-1 rounded">is:unread</code>, <code className="bg-kumo-tint px-1 rounded">has:attachment</code>, <code className="bg-kumo-tint px-1 rounded">before:2025-01-01</code></p>}
+			</div>
+			<div className="flex-1 overflow-y-auto">
+				{isLoading ? (
+					<div className="flex justify-center py-16">
+						<Loader size="lg" />
+					</div>
+				) : results.length === 0 ? (
+					<div className="flex flex-col items-center justify-center py-24 px-6 text-center">
+						<div className="mb-4">
+							<MagnifyingGlassIcon
+								size={48}
+								weight="thin"
+								className="text-kumo-subtle"
+							/>
 						</div>
-					) : (
-						<div>{results.map((email) => {
-							const isSelected = selectedEmailId === email.id;
+						<h3 className="text-base font-semibold text-kumo-default mb-1.5">
+							{urlQuery ? t("search.emptyTitle") : t("search.noQuery")}
+						</h3>
+						{urlQuery && (
+							<p className="text-sm text-kumo-subtle max-w-xs">
+								{t("search.emptyDescription", { query: urlQuery })}
+							</p>
+						)}
+					</div>
+				) : (
+					<div>
+						{results.map((email) => {
 							const snippet = getSnippetText(email.snippet, 120);
-							const folderName = (email as Email & { folder_name?: string }).folder_name;
+							const category =
+								email.folder_id === UNCATEGORIZED
+									? t("sidebar.uncategorized")
+									: email.folder_id;
 							return (
-								<div key={email.id} role="button" tabIndex={0} onClick={() => handleRowClick(email)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleRowClick(email); } }} className={`group flex items-center gap-3 w-full text-left cursor-pointer transition-colors border-b border-kumo-line px-4 py-2.5 md:px-5 md:py-3 ${isPanelOpen ? "md:px-4 md:py-2.5" : ""} ${isSelected ? "bg-kumo-tint" : "hover:bg-kumo-tint"}`}>
-									<div className="w-2.5 shrink-0 flex justify-center">{!email.read && <div className="h-2 w-2 rounded-full bg-kumo-brand" />}</div>
+								<div
+									key={email.id}
+									role="button"
+									tabIndex={0}
+									onClick={() => handleRowClick(email)}
+									onKeyDown={(event) => {
+										if (event.key === "Enter" || event.key === " ") {
+											event.preventDefault();
+											handleRowClick(email);
+										}
+									}}
+									className={`flex items-center gap-3 w-full text-left cursor-pointer transition-colors border-b border-kumo-line px-4 py-2.5 md:px-5 md:py-3 ${
+										selectedEmailId === email.id
+											? "bg-kumo-tint"
+											: "hover:bg-kumo-tint"
+									}`}
+								>
+									<div className="w-2.5 shrink-0 flex justify-center">
+										{!email.read && (
+											<div className="h-2 w-2 rounded-full bg-kumo-brand" />
+										)}
+									</div>
 									<div className="min-w-0 flex-1">
-										<div className="flex items-center gap-2"><span className={`truncate text-sm ${!email.read ? "font-semibold text-kumo-default" : "text-kumo-strong"}`}>{highlightTerms(email.sender.split("@")[0], urlQuery)}</span>{folderName && <Badge variant="outline">{folderDisplayName(folderName)}</Badge>}<span className="text-sm text-kumo-subtle shrink-0 ml-auto">{formatListDate(email.date)}</span></div>
-										<div className={`truncate text-sm mt-0.5 ${!email.read ? "font-medium text-kumo-default" : "text-kumo-subtle"}`}>{highlightTerms(email.subject, urlQuery)}</div>
-										{snippet && <div className="truncate text-xs text-kumo-subtle mt-0.5">{highlightTerms(snippet, urlQuery)}</div>}
+										<div className="flex items-center gap-2">
+											<span
+												className={`truncate text-sm ${
+													!email.read
+														? "font-semibold text-kumo-default"
+														: "text-kumo-strong"
+												}`}
+											>
+												{highlightTerms(
+													email.sender ||
+														t("common.unknownSender"),
+													urlQuery,
+												)}
+											</span>
+											{category && (
+												<Badge variant="outline">{category}</Badge>
+											)}
+											<span className="text-sm text-kumo-subtle shrink-0 ml-auto">
+												{formatListDate(email.date)}
+											</span>
+										</div>
+										<div
+											className={`truncate text-sm mt-0.5 ${
+												!email.read
+													? "font-medium text-kumo-default"
+													: "text-kumo-subtle"
+											}`}
+										>
+											{highlightTerms(
+												email.subject || t("list.noSubject"),
+												urlQuery,
+											)}
+										</div>
+										{snippet && (
+											<div className="truncate text-xs text-kumo-subtle mt-0.5">
+												{highlightTerms(snippet, urlQuery)}
+											</div>
+										)}
 									</div>
 								</div>
 							);
-						})}</div>
-					)}
+						})}
+					</div>
+				)}
+			</div>
+			{totalCount > SEARCH_PAGE_SIZE && (
+				<div className="flex justify-center py-3 border-t border-kumo-line shrink-0">
+					<Pagination
+						page={currentPage}
+						setPage={setPage}
+						perPage={SEARCH_PAGE_SIZE}
+						totalCount={totalCount}
+					/>
 				</div>
-				{totalCount > SEARCH_PAGE_SIZE && <div className="flex justify-center py-3 border-t border-kumo-line shrink-0"><Pagination page={currentPage} setPage={setPage} perPage={SEARCH_PAGE_SIZE} totalCount={totalCount} /></div>}
-			</>
+			)}
 		</MailboxSplitView>
 	);
 }
