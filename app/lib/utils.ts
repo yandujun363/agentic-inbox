@@ -67,12 +67,16 @@ export function rewriteInlineImages(
 		id: string;
 		content_id?: string | null;
 		disposition?: string | null;
+		related?: boolean;
 	}[],
 ): string {
 	if (!body || !attachments?.length) return body;
 	let result = body;
 	for (const attachment of attachments) {
-		if (attachment.disposition === "inline" && attachment.content_id) {
+		// A Content-ID is the reliable signal for a part referenced from HTML
+		// with cid:. Some clients send it as disposition=attachment or omit
+		// Content-Disposition entirely, so do not require disposition=inline.
+		if (attachment.content_id) {
 			const url = `/api/v1/mailboxes/${mailboxId}/emails/${emailId}/attachments/${attachment.id}`;
 			const cid = attachment.content_id.startsWith("<")
 				? attachment.content_id.slice(1, -1)
@@ -91,7 +95,10 @@ export function getNonInlineAttachments(
 ): Attachment[] {
 	return (
 		attachments?.filter(
-			(attachment) => attachment.disposition !== "inline",
+			(attachment) =>
+				!attachment.related &&
+				!attachment.content_id &&
+				attachment.disposition !== "inline",
 		) ?? []
 	);
 }

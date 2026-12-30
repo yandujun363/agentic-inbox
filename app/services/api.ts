@@ -6,7 +6,6 @@
 
 import type {
 	Email,
-	EmailHeadersResponse,
 	Folder,
 	Mailbox,
 } from "~/types";
@@ -131,11 +130,6 @@ const api = {
 	deleteEmail: (mailboxId: string, emailId: string) =>
 		remove<void>(
 			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}`,
-		),
-
-	getEmailHeaders: (mailboxId: string, emailId: string) =>
-		get<EmailHeadersResponse>(
-			`/mailboxes/${encodeURIComponent(mailboxId)}/emails/${encodeURIComponent(emailId)}/headers`,
 		),
 
 	searchEmails: async (

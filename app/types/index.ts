@@ -32,6 +32,7 @@ export interface Attachment {
 	size: number;
 	content_id?: string | null;
 	disposition?: string | null;
+	related?: boolean;
 }
 
 export interface Email {
@@ -67,19 +68,4 @@ export interface Folder {
 	name: string;
 	unreadCount: number;
 	totalCount?: number;
-}
-
-export interface EmailHeadersResponse {
-	id: string;
-	mailbox_id: string;
-	category: string;
-	from: string;
-	to: string;
-	subject: string;
-	date: string;
-	message_id: string | null;
-	received_at: number;
-	size_bytes?: number;
-	headers: EmailHeader[];
-	header_lines: EmailHeaderLine[];
 }

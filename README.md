@@ -25,8 +25,8 @@
   means all categories; `uncategorized` is the fallback.
 - Adapted the API client to `treehole-mailbox-backend`.
 - Added English / Chinese UI (lightweight built-in i18n, no runtime dependency).
-- Added an OBS browser-source view for the latest (or a specific) submission's
-  mail headers.
+- Added an OBS browser-source view that reuses the normal reading pane in
+  full screen and hides the sender header.
 
 ## Requirements
 
@@ -99,13 +99,13 @@ Notes:
 ## OBS view
 
 - `/obs` — latest submission, refreshed every 5 seconds by default.
-- `/obs/<email-id>` — headers of one specific submission.
+- `/obs/<email-id>` — one specific submission.
 - `/obs?refresh=10` — change the poll interval in seconds (2–60).
 
-The view renders a dark header card with From, To, Subject, Date, Message-ID,
-category, received time, and collapsible raw headers. The page background is
-transparent (`html.obs-mode`, `body.obs-mode`), so it can be composited over an
-OBS scene. SPA fallback (`try_files ... /index.html`) is required for `/obs`.
+The view reuses the normal mailbox reading components (subject header, message
+body, attachments) in a full-screen layout. It hides the sender header block
+containing From / To / date, so submitter details are not shown on stream.
+SPA fallback (`try_files ... /index.html`) is required for `/obs`.
 
 ## API routes used
 
@@ -117,7 +117,6 @@ OBS scene. SPA fallback (`try_files ... /index.html`) is required for `/obs`.
 | `GET` | `/api/v1/mailboxes/:id/emails/:emailId` | detail |
 | `PUT` | `/api/v1/mailboxes/:id/emails/:emailId` | read / star flags |
 | `DELETE` | `/api/v1/mailboxes/:id/emails/:emailId` | soft delete |
-| `GET` | `/api/v1/mailboxes/:id/emails/:emailId/headers` | OBS headers |
 | `GET` | `/api/v1/mailboxes/:id/emails/:emailId/attachments/:attachmentId` | attachments |
 
 The backend is receive-only; this app has no send endpoints.

@@ -5,10 +5,3 @@
 body {
   margin: 0;
 }
-
-/* OBS browser source: let the page background be transparent so the
-   header card can be composited over a scene. */
-html.obs-mode,
-body.obs-mode {
-  background: transparent !important;
-}

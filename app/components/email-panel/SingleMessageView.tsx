@@ -12,37 +12,42 @@ interface SingleMessageViewProps {
 	email: Email;
 	mailboxId?: string;
 	onPreviewImage: (url: string, filename: string) => void;
+	/** Hide the sender / recipient / date header, e.g. for the OBS view. */
+	hideSenderHeader?: boolean;
 }
 
 export default function SingleMessageView({
 	email,
 	mailboxId,
 	onPreviewImage,
+	hideSenderHeader = false,
 }: SingleMessageViewProps) {
 	const { t } = useI18n();
 
 	return (
 		<div className="flex flex-col h-full">
-			<div className="px-4 py-4 border-b border-kumo-line md:px-6">
-				<div className="flex items-center justify-between gap-3">
-					<div className="flex items-center gap-2.5 min-w-0">
-						<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-kumo-fill text-xs font-bold text-kumo-default">
-							{(email.sender || "?").charAt(0).toUpperCase()}
-						</div>
-						<div className="min-w-0">
-							<div className="text-sm font-medium text-kumo-default truncate">
-								{email.sender || t("common.unknownSender")}
+			{!hideSenderHeader && (
+				<div className="px-4 py-4 border-b border-kumo-line md:px-6">
+					<div className="flex items-center justify-between gap-3">
+						<div className="flex items-center gap-2.5 min-w-0">
+							<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-kumo-fill text-xs font-bold text-kumo-default">
+								{(email.sender || "?").charAt(0).toUpperCase()}
 							</div>
-							<div className="text-xs text-kumo-subtle truncate">
-								{t("panel.to", { recipient: email.recipient })}
+							<div className="min-w-0">
+								<div className="text-sm font-medium text-kumo-default truncate">
+									{email.sender || t("common.unknownSender")}
+								</div>
+								<div className="text-xs text-kumo-subtle truncate">
+									{t("panel.to", { recipient: email.recipient })}
+								</div>
 							</div>
 						</div>
+						<span className="text-xs text-kumo-subtle shrink-0">
+							{formatDetailDate(email.date)}
+						</span>
 					</div>
-					<span className="text-xs text-kumo-subtle shrink-0">
-						{formatDetailDate(email.date)}
-					</span>
 				</div>
-			</div>
+			)}
 
 			<div className="flex-1 min-h-0">
 				<EmailIframe
